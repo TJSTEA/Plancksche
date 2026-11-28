@@ -1,0 +1,13 @@
+{
+  "platzhalter": true,
+  "hinweis": "PLATZHALTER – keine Messung! Die U_s-Werte sind rein theoretisch aus dem Literaturwert berechnet (U_s = h·c / (e·λ)) und die Wellenlängen sind typische Nennwerte. Ersetzt sie durch eure Messwerte und setzt \"platzhalter\" auf false.",
+  "kriterium": "Strom I = 10 µA",
+  "strom_kriterium_uA": 10,
+  "vorwiderstand_ohm": 220,
+  "messungen": [
+    { "farbe": "rot", "lambda_nm": 630, "U_s_V": 1.97 },
+    { "farbe": "gelb", "lambda_nm": 590, "U_s_V": 2.10 },
+    { "farbe": "gruen", "lambda_nm": 525, "U_s_V": 2.36 },
+    { "farbe": "blau", "lambda_nm": 470, "U_s_V": 2.64 }
+  ]
+}

@@ -1,0 +1,15 @@
+/* Lokale Kopien der Google Fonts (SIL Open Font License, siehe OFL-*.txt) – Latin-Zeichensatz */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(press-start-2p-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000; /* variable Schrift: alle Stärken in einer Datei */
+  font-display: swap;
+  src: url(nunito-latin.woff2) format('woff2');
+}

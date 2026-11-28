@@ -1,0 +1,11 @@
+{
+  "name": "planck-labor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "offline": "node tools/build-offline.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

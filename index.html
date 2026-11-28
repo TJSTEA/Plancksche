@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Planck-Labor – h mit LEDs</title>
+    <meta name="description" content="Interaktive 3D-Lernseite: Bestimmung des Planckschen Wirkungsquantums mit LEDs (Klasse 12)." />
+    <!-- Alle Bibliotheken liegen lokal in lib/ → die Seite funktioniert ohne Internet -->
+    <link rel="stylesheet" href="lib/fonts/fonts.css" />
+    <link rel="stylesheet" href="lib/katex/katex.min.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./lib/three/build/three.module.js",
+          "three/addons/": "./lib/three/addons/",
+          "katex": "./lib/katex/katex.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="viewport" aria-hidden="true"></div>
+
+    <header class="hud-top">
+      <h1 class="pixel">Planck-Labor</h1>
+      <p class="sub">h mit LEDs bestimmen</p>
+      <p id="platzhalter-badge" class="badge" hidden>Beispielwerte – noch nicht unsere Messung</p>
+    </header>
+
+    <nav id="bauteil-nav" aria-label="Menü">
+      <button id="nav-toggle" class="btn" type="button" aria-expanded="false" aria-controls="menu-panel">Menü ▾</button>
+      <div id="menu-panel">
+        <div class="menu-actions">
+          <button type="button" class="btn btn-accent" id="btn-tour">Tour starten</button>
+          <button type="button" class="btn" id="btn-messung">Unsere Messung</button>
+          <button type="button" class="btn" id="btn-quiz">Quiz</button>
+        </div>
+        <h2 class="menu-h">Bauteile</h2>
+        <ul id="bauteil-liste"></ul>
+      </div>
+    </nav>
+
+    <div id="tour-bar" role="region" aria-label="Geführte Tour" hidden>
+      <span id="tour-schritt" class="pixel"></span>
+      <p id="tour-text" aria-live="polite"></p>
+      <div class="tour-buttons">
+        <button type="button" class="btn" id="tour-zurueck">← Zurück</button>
+        <button type="button" class="btn btn-accent" id="tour-weiter">Weiter →</button>
+        <button type="button" class="btn" id="tour-ende">Beenden</button>
+      </div>
+    </div>
+
+    <div id="nameplate" class="pixel" hidden></div>
+
+    <aside id="info-panel" aria-labelledby="info-title" hidden></aside>
+
+    <section id="versuch-ui" aria-label="Versuch steuern">
+      <div class="vu-head">
+        <div class="seg" role="tablist" aria-label="Station">
+          <button type="button" class="btn" role="tab" id="tab-strom" data-station="strom" aria-selected="true" aria-controls="vu-strom">1 · Stromkreis</button>
+          <button type="button" class="btn" role="tab" id="tab-gitter" data-station="gitter" aria-selected="false" aria-controls="vu-gitter">2 · Gitter</button>
+        </div>
+        <span class="sim-badge" title="Alle Werte hier sind berechnet, nicht gemessen">Simulation</span>
+        <button type="button" id="vu-toggle" class="btn vu-toggle" aria-expanded="true" aria-controls="vu-bodies" aria-label="Steuerung ein-/ausklappen">▾</button>
+      </div>
+      <div id="vu-bodies">
+        <div id="vu-strom" class="vu-body" role="tabpanel" aria-labelledby="tab-strom">
+          <div class="mikro-row">
+            <label for="u0-slider" class="lbl">Netzgerät U₀</label>
+            <output id="u0-wert" for="u0-slider"></output>
+          </div>
+          <div class="mikro-row">
+            <button type="button" class="btn step" data-du="-0.01" aria-label="U₀ um 0,01 V senken">−</button>
+            <input type="range" id="u0-slider" min="0" max="5" step="0.01" value="0" />
+            <button type="button" class="btn step" data-du="0.01" aria-label="U₀ um 0,01 V erhöhen">+</button>
+          </div>
+          <div class="mikro-row">
+            <span class="lbl">Vorwiderstand</span>
+            <div class="seg" role="group" aria-label="Vorwiderstand" id="r-seg">
+              <button type="button" class="btn" data-r="0">ohne</button>
+              <button type="button" class="btn" data-r="100">100 Ω</button>
+              <button type="button" class="btn" data-r="220">220 Ω</button>
+              <button type="button" class="btn" data-r="330">330 Ω</button>
+            </div>
+          </div>
+          <div class="mikro-row">
+            <span class="lbl">LED</span>
+            <div class="seg" role="group" aria-label="LED-Farbe" id="vu-farben"></div>
+            <button type="button" class="btn" id="polung" aria-pressed="false">Polung: Durchlass</button>
+          </div>
+          <div class="messwerte" aria-live="off">
+            <div class="mw"><span>U<sub>LED</sub> (Voltmeter)</span><b id="mw-u">–</b></div>
+            <div class="mw"><span>I (Amperemeter)</span><b id="mw-i">–</b></div>
+            <div class="mw"><span>Licht (phyphox)</span><b id="mw-e">–</b></div>
+          </div>
+          <p id="vu-status" class="mikro-status" aria-live="polite"></p>
+          <div class="mikro-row">
+            <button type="button" class="btn btn-accent" id="btn-us">U<sub>s</sub> notieren</button>
+            <button type="button" class="btn" id="btn-punkt">Messpunkt notieren</button>
+            <button type="button" class="btn" id="btn-neu" hidden>Neue LED einsetzen</button>
+          </div>
+          <details class="kennlinie" id="kennlinie-box">
+            <summary>Kennlinie I(U<sub>LED</sub>)</summary>
+            <canvas id="kennlinie" width="640" height="360" role="img" aria-label="Diagramm der notierten Messpunkte: Strom über LED-Spannung"></canvas>
+            <div class="mikro-row">
+              <div class="seg" role="group" aria-label="Achse">
+                <button type="button" class="btn" data-scale="lin" aria-pressed="true">linear</button>
+                <button type="button" class="btn" data-scale="log" aria-pressed="false">logarithmisch</button>
+              </div>
+              <button type="button" class="btn" id="btn-loeschen">Punkte löschen</button>
+            </div>
+          </details>
+          <table class="sim-tabelle" id="us-tabelle">
+            <caption>Deine simulierten U<sub>s</sub>-Werte (Kriterium 10 µA)</caption>
+            <thead><tr><th scope="col">LED</th><th scope="col">λ (nm)</th><th scope="col">U<sub>s</sub> (V)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="vu-gitter" class="vu-body" role="tabpanel" aria-labelledby="tab-gitter" hidden>
+          <div class="mikro-row">
+            <span class="lbl">Gitter</span>
+            <div class="seg" role="group" aria-label="Gitter" id="g-seg">
+              <button type="button" class="btn" data-linien="300">300 Linien/mm</button>
+              <button type="button" class="btn" data-linien="600">600 Linien/mm</button>
+            </div>
+          </div>
+          <div class="mikro-row">
+            <label for="l-slider" class="lbl">Abstand Gitter–Schirm L</label>
+            <output id="l-wert" for="l-slider"></output>
+          </div>
+          <div class="mikro-row">
+            <input type="range" id="l-slider" min="0.3" max="1" step="0.01" value="0.6" />
+          </div>
+          <div class="mikro-row">
+            <span class="lbl">LED</span>
+            <div class="seg" role="group" aria-label="LED-Farbe" id="g-farben"></div>
+          </div>
+          <div class="rechnung" id="g-rechnung" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="mikro-ui" aria-label="Steuerung: Blick in die LED" hidden>
+      <p id="mikro-status" class="mikro-status" aria-live="polite"></p>
+      <div class="mikro-row">
+        <label for="u-slider" class="pixel">U</label>
+        <input type="range" id="u-slider" min="0" max="3.5" step="0.01" value="0" />
+        <output id="u-wert" for="u-slider">0,00 V</output>
+      </div>
+      <div class="mikro-row mikro-buttons">
+        <div class="seg" role="group" aria-label="Ansicht">
+          <button type="button" class="btn" data-mode="pn" aria-pressed="true">pn-Übergang</button>
+          <button type="button" class="btn" data-mode="band" aria-pressed="false">Bändermodell</button>
+        </div>
+        <div class="seg" role="group" aria-label="LED-Farbe" id="mikro-farben"></div>
+        <button type="button" id="mikro-zurueck" class="btn btn-accent">← Zurück zum Versuch</button>
+      </div>
+    </section>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <dialog id="dlg-messung" class="dlg" aria-labelledby="messung-titel">
+      <div class="dlg-head">
+        <h2 id="messung-titel" class="pixel">Unsere Messung</h2>
+        <button type="button" class="btn" data-close>Schließen <kbd>Esc</kbd></button>
+      </div>
+      <div class="dlg-body" id="messung-body"></div>
+    </dialog>
+
+    <dialog id="dlg-quiz" class="dlg" aria-labelledby="quiz-titel">
+      <div class="dlg-head">
+        <h2 id="quiz-titel" class="pixel">Mini-Quiz</h2>
+        <button type="button" class="btn" data-close>Schließen <kbd>Esc</kbd></button>
+      </div>
+      <div class="dlg-body" id="quiz-body"></div>
+    </dialog>
+
+    <div id="start" class="overlay start-screen" role="dialog" aria-modal="true" aria-labelledby="start-titel" hidden>
+      <div class="overlay-box start-box">
+        <p class="pixel start-kicker" id="start-kicker"></p>
+        <h1 id="start-titel" class="pixel"></h1>
+        <p class="start-gruppe" id="start-gruppe"></p>
+        <p id="start-text"></p>
+        <div class="start-buttons">
+          <button type="button" class="btn btn-accent" id="start-los">Start</button>
+          <button type="button" class="btn" id="start-tour">Tour starten</button>
+        </div>
+      </div>
+    </div>
+
+    <p id="hint" class="hud-hint"><span class="only-mouse">Ziehen: drehen · Scrollen: zoomen · Rechts ziehen: verschieben · Klick auf ein Bauteil</span><span class="only-touch">Wischen: drehen · Zwei Finger: zoomen · Bauteil antippen</span></p>
+
+    <div id="startup-error" class="overlay" hidden>
+      <div class="overlay-box">
+        <h2 class="pixel">Hoppla!</h2>
+        <p data-msg></p>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="overlay"><div class="overlay-box"><p>Diese Seite braucht JavaScript.</p></div></div>
+    </noscript>
+
+    <script>
+      // Läuft ohne Module – meldet Probleme, bevor die 3D-Szene startet.
+      (function () {
+        var box = document.getElementById('startup-error');
+        function show(msg) {
+          box.querySelector('[data-msg]').innerHTML = msg;
+          box.hidden = false;
+        }
+        // OFFLINE-WEICHE-START
+        // Per Doppelklick geöffnet (file://)? Dann die gebündelte Offline-Version laden.
+        if (location.protocol === 'file:') {
+          location.replace('offline.html');
+          return;
+        }
+        // OFFLINE-WEICHE-ENDE
+        var c = document.createElement('canvas');
+        if (!(c.getContext('webgl2') || c.getContext('webgl'))) {
+          show('Dein Browser unterstützt kein WebGL – die 3D-Ansicht kann nicht angezeigt werden.');
+          return;
+        }
+        // MODUL-LADEN-START
+        // Erst hier (und nicht per festem <script>-Tag) laden, damit unter file:// gar keine Anfrage entsteht
+        var mod = document.createElement('script');
+        mod.type = 'module';
+        mod.src = 'js/main.js';
+        document.body.appendChild(mod);
+        // MODUL-LADEN-ENDE
+        // Module nicht geladen?
+        setTimeout(function () {
+          if (!document.body.classList.contains('ready')) {
+            show('Die 3D-Ansicht konnte nicht gestartet werden. Ist der Ordner <code>lib/</code> vollständig mitkopiert?');
+          }
+        }, 12000);
+      })();
+    </script>
+  </body>
+</html>
